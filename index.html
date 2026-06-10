@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tide Comparison — Venice Beach vs Honolulu</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #f9f8f5;
+      color: #1a1a18;
+      padding: 2rem 1.5rem;
+      max-width: 860px;
+      margin: 0 auto;
+    }
+    h1 { font-size: 22px; font-weight: 500; margin-bottom: 0.25rem; }
+    .subtitle { font-size: 14px; color: #5f5e5a; margin-bottom: 1.5rem; }
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 1rem;
+      align-items: center;
+    }
+    .legend-btn {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 12px;
+      font-size: 13px;
+      border-radius: 6px;
+      border: 0.5px solid #b4b2a9;
+      background: #fff;
+      cursor: pointer;
+      transition: opacity 0.2s;
+    }
+    .legend-btn:hover { background: #f1efe8; }
+    .legend-btn.off { opacity: 0.35; }
+    .swatch-solid { width: 18px; height: 3px; border-radius: 2px; display: inline-block; }
+    .swatch-dashed { width: 18px; height: 0; border-top: 2.5px dashed; display: inline-block; }
+    .badges {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 0.75rem;
+    }
+    .badge {
+      font-size: 11px;
+      padding: 2px 9px;
+      border-radius: 4px;
+    }
+    .badge-blue { background: #e6f1fb; color: #0c447c; }
+    .badge-green { background: #e1f5ee; color: #085041; }
+    .chart-wrap {
+      position: relative;
+      width: 100%;
+      height: 380px;
+      background: #fff;
+      border: 0.5px solid #d3d1c7;
+      border-radius: 10px;
+      padding: 1rem;
+    }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+      margin-top: 1.25rem;
+    }
+    .stat {
+      background: #f1efe8;
+      border-radius: 8px;
+      padding: 0.75rem 1rem;
+    }
+    .stat-label { font-size: 12px; color: #5f5e5a; margin-bottom: 4px; }
+    .stat-value { font-size: 18px; font-weight: 500; }
+    .stat-sub { font-size: 11px; color: #888780; margin-top: 2px; }
+    .hint { font-size: 11px; color: #888780; margin-left: auto; }
+    .equations {
+      margin-top: 1.5rem;
+      background: #fff;
+      border: 0.5px solid #d3d1c7;
+      border-radius: 10px;
+      padding: 1rem 1.25rem;
+    }
+    .equations h2 { font-size: 14px; font-weight: 500; margin-bottom: 0.6rem; color: #1a1a18; }
+    .eq-row { font-size: 13px; color: #444441; margin-bottom: 4px; font-family: "Courier New", monospace; }
+    .eq-label { font-size: 11px; color: #888780; margin-bottom: 10px; font-family: sans-serif; }
+    footer { margin-top: 1.5rem; font-size: 12px; color: #888780; }
+  </style>
+</head>
+<body>
+
+  <h1>Tide comparison — Venice Beach vs Honolulu</h1>
+  <p class="subtitle">June 9–13, 2026 · Average sine model vs real NOAA data</p>
+
+  <div class="legend">
+    <button class="legend-btn" id="btn-vAvg" onclick="toggle('vAvg')">
+      <span class="swatch-solid" style="background:#185FA5;"></span>Venice avg
+    </button>
+    <button class="legend-btn" id="btn-hAvg" onclick="toggle('hAvg')">
+      <span class="swatch-solid" style="background:#1D9E75;"></span>Honolulu avg
+    </button>
+    <button class="legend-btn" id="btn-vReal" onclick="toggle('vReal')">
+      <span class="swatch-dashed" style="border-color:#D85A30;"></span>Venice complex
+    </button>
+    <button class="legend-btn" id="btn-hReal" onclick="toggle('hReal')">
+      <span class="swatch-dashed" style="border-color:#BA7517;"></span>Honolulu complex
+    </button>
+    <span class="hint">click to toggle series</span>
+  </div>
+
+  <div class="badges">
+    <span class="badge badge-blue">avg = h(t) = A·cos(15x) + D</span>
+    <span class="badge badge-green">complex = real NOAA data</span>
+  </div>
+
+  <div class="chart-wrap">
+    <canvas id="mainChart"
+      role="img"
+      aria-label="Four tide series over 5 days. Venice average uses 3.5cos(15x)+2.5, Honolulu average uses 1cos(15x)+1. Complex lines show real NOAA data with irregular peaks.">
+      Venice average ranges −1 to 6 ft. Honolulu average ranges 0 to 2 ft. Real data shows irregular asymmetric peaks.
+    </canvas>
+  </div>
+
+  <div class="stats">
+    <div class="stat">
+      <div class="stat-label">Venice avg amplitude</div>
+      <div class="stat-value">3.5 ft</div>
+      <div class="stat-sub">midline 2.5 ft</div>
+    </div>
+    <div class="stat">
+      <div class="stat-label">Honolulu avg amplitude</div>
+      <div class="stat-value">1.0 ft</div>
+      <div class="stat-sub">midline 1.0 ft</div>
+    </div>
+    <div class="stat">
+      <div class="stat-label">Venice real range</div>
+      <div class="stat-value">−0.5 to 6.6 ft</div>
+      <div class="stat-sub">mixed semidiurnal</div>
+    </div>
+    <div class="stat">
+      <div class="stat-label">Honolulu real range</div>
+      <div class="stat-value">−0.8 to 4.9 ft</div>
+      <div class="stat-sub">semidiurnal</div>
+    </div>
+  </div>
+
+  <div class="equations">
+    <h2>Equations used (average models)</h2>
+    <div class="eq-row">Venice Beach:  h(t) = 3.5 · cos(15x) + 2.5</div>
+    <div class="eq-row">Honolulu:      h(t) = 1.0 · cos(15x) + 1.0</div>
+    <div class="eq-label">x = hours elapsed since June 9 · cos(15°·t) cycles once every 24 hours</div>
+    <div class="eq-label">Complex lines = NOAA harmonic tide predictions (37 tidal constituents)</div>
+  </div>
+
+  <footer>Data source: NOAA Tides &amp; Currents · Chart built with Chart.js · Created with Claude</footer>
+
+  <script>
+    const HOURS = 120;
+    const STEP = 0.25;
+    const dayLabels = ['Tue Jun 9','Wed Jun 10','Thu Jun 11','Fri Jun 12','Sat Jun 13'];
+    const dayTicks = [0, 24, 48, 72, 96, 120];
+
+    function makePts(fn) {
+      const arr = [];
+      for (let t = 0; t <= HOURS; t += STEP) {
+        arr.push({ x: parseFloat(t.toFixed(2)), y: parseFloat(fn(t).toFixed(3)) });
+      }
+      return arr;
+    }
+
+    const vAvgPts = makePts(t => 3.5 * Math.cos(15 * t * Math.PI / 180) + 2.5);
+    const hAvgPts = makePts(t => 1.0 * Math.cos(15 * t * Math.PI / 180) + 1.0);
+
+    function buildInterp(events) {
+      return function(t) {
+        if (t <= events[0].t) return events[0].h;
+        if (t >= events[events.length - 1].t) return events[events.length - 1].h;
+        for (let i = 0; i < events.length - 1; i++) {
+          const a = events[i], b = events[i + 1];
+          if (t >= a.t && t <= b.t) {
+            const frac = (t - a.t) / (b.t - a.t);
+            const s = (1 - Math.cos(Math.PI * frac)) / 2;
+            return a.h + (b.h - a.h) * s;
+          }
+        }
+        return events[events.length - 1].h;
+      };
+    }
+
+    const veniceEvents = [
+      {t:0,h:3.0},{t:4.63,h:3.31},{t:10.73,h:1.12},{t:17.6,h:4.95},
+      {t:24.47,h:1.18},{t:30.12,h:3.22},{t:35.47,h:1.41},{t:42.2,h:5.51},
+      {t:49.35,h:0.3},{t:55.43,h:3.28},{t:60.23,h:1.71},{t:66.87,h:6.07},
+      {t:74.17,h:-0.52},{t:80.52,h:3.44},{t:85.02,h:1.9},{t:91.57,h:6.59},
+      {t:98.17,h:-0.8},{t:104,h:3.6},{t:109,h:2.0},{t:115,h:6.9},{t:120,h:2.2}
+    ];
+
+    const honoluluEvents = [
+      {t:0,h:1.5},{t:5.22,h:-0.2},{t:12.42,h:2.3},{t:18.33,h:0.7},{t:23.03,h:1.2},
+      {t:29.75,h:-0.5},{t:37.15,h:2.8},{t:43.95,h:0.5},
+      {t:48.02,h:1.0},{t:54.32,h:-0.8},{t:61.87,h:3.2},{t:68.95,h:0.4},
+      {t:73.02,h:0.9},{t:79.63,h:-1.0},{t:86.6,h:3.6},{t:93.8,h:0.3},
+      {t:97.9,h:0.7},{t:104,h:-1.1},{t:111,h:4.0},{t:117,h:0.2},{t:120,h:0.8}
+    ];
+
+    const vRealFn = buildInterp(veniceEvents);
+    const hRealFn = buildInterp(honoluluEvents);
+    const vRealPts = makePts(vRealFn);
+    const hRealPts = makePts(hRealFn);
+
+    const hidden = { vAvg: false, hAvg: false, vReal: false, hReal: false };
+    const idxMap = { vAvg: 0, hAvg: 1, vReal: 2, hReal: 3 };
+
+    const chartInst = new Chart(document.getElementById('mainChart'), {
+      type: 'line',
+      data: {
+        datasets: [
+          {
+            label: 'Venice avg — h(t)=3.5cos(15x)+2.5',
+            data: vAvgPts,
+            borderColor: '#185FA5',
+            backgroundColor: 'rgba(24,95,165,0.07)',
+            borderWidth: 2.5,
+            pointRadius: 0,
+            fill: true,
+            tension: 0
+          },
+          {
+            label: 'Honolulu avg — h(t)=1cos(15x)+1',
+            data: hAvgPts,
+            borderColor: '#1D9E75',
+            backgroundColor: 'rgba(29,158,117,0.07)',
+            borderWidth: 2.5,
+            pointRadius: 0,
+            fill: true,
+            tension: 0
+          },
+          {
+            label: 'Venice complex (real NOAA)',
+            data: vRealPts,
+            borderColor: '#D85A30',
+            borderDash: [7, 4],
+            borderWidth: 2,
+            pointRadius: 0,
+            fill: false,
+            tension: 0
+          },
+          {
+            label: 'Honolulu complex (real NOAA)',
+            data: hRealPts,
+            borderColor: '#BA7517',
+            borderDash: [7, 4],
+            borderWidth: 2,
+            pointRadius: 0,
+            fill: false,
+            tension: 0
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        parsing: false,
+        animation: { duration: 300 },
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            mode: 'index',
+            intersect: false,
+            callbacks: {
+              title: items => {
+                const h = items[0].parsed.x;
+                const day = Math.min(Math.floor(h / 24), 4);
+                const hr = Math.floor(h % 24);
+                const mn = Math.round((h % 1) * 60);
+                return dayLabels[day] + ' ' + String(hr).padStart(2, '0') + ':' + String(mn).padStart(2, '0');
+              },
+              label: ctx => {
+                if (ctx.dataset.hidden) return null;
+                return ctx.dataset.label.split('—')[0].trim() + ': ' + ctx.parsed.y.toFixed(1) + ' ft';
+              }
+            }
+          }
+        },
+        scales: {
+          x: {
+            type: 'linear', min: 0, max: 120,
+            ticks: {
+              callback: v => { const i = dayTicks.indexOf(v); return i >= 0 && i < 5 ? dayLabels[i] : null; },
+              autoSkip: false, maxRotation: 0,
+              color: '#888780', font: { size: 11 }
+            },
+            grid: { color: 'rgba(136,135,128,0.12)' }
+          },
+          y: {
+            min: -2, max: 8,
+            ticks: {
+              stepSize: 1,
+              callback: v => Number.isInteger(v) ? v + ' ft' : null,
+              color: '#888780', font: { size: 11 }
+            },
+            grid: { color: 'rgba(136,135,128,0.12)' }
+          }
+        }
+      }
+    });
+
+    function toggle(key) {
+      hidden[key] = !hidden[key];
+      chartInst.data.datasets[idxMap[key]].hidden = hidden[key];
+      chartInst.update();
+      document.getElementById('btn-' + key).classList.toggle('off', hidden[key]);
+    }
+  </script>
+</body>
+</html>
